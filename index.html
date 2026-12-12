@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Vite et Bien — الكتاب التفاعلي</title>
 <link rel="preconnect" href="https://translate.googleapis.com">
@@ -151,6 +151,19 @@ body.erase .ink path{cursor:pointer}
 #trToggle span{white-space:nowrap}
 #printDlg .dl{display:block;text-align:center;margin-top:10px;padding:10px;border-radius:8px;border:1.5px solid var(--accent);color:var(--accent);font-weight:700;text-decoration:none;background:#fff}
 @media(max-width:820px){#topbar{gap:5px;padding:0 6px}#topbar button{font-size:12.5px;padding:0 8px}#topbar svg{width:16px;height:16px;flex-basis:16px}#trToggle{padding:0 10px}}
+
+/* pinch zoom book only + phone safe areas */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--barH:calc(48px + var(--sat))}
+#topbar{height:var(--barH);padding-top:var(--sat);padding-left:calc(10px + var(--sal));padding-right:calc(10px + var(--sar));transform:none}
+.wrap{padding-top:var(--barH)}
+aside{top:var(--barH);height:calc(100dvh - var(--barH))}
+main{touch-action:pan-x pan-y}
+#player,#trPanel{transform:none;padding-bottom:calc(12px + var(--sab));padding-right:calc(14px + var(--sar))}
+@media(max-width:820px){
+ aside{top:var(--barH)}
+ #topbar{border-radius:0 0 16px 16px}
+ #player,#trPanel{width:min(340px,calc(100vw - var(--sal) - var(--sar) - 12px));margin:0 calc(6px + var(--sar)) calc(6px + var(--sab)) 0;border:2px solid #a9a79b;border-radius:18px}
+}
 </style>
 </head>
 <body>
@@ -1272,6 +1285,17 @@ $('#readBtn').onclick=e=>{
 let saved=0;try{saved=parseInt(localStorage.getItem('vb-lesson'))||0}catch(e){}
 select(saved,false,false);
 requestAnimationFrame(()=>goToPdfPage(DATA.lessons[cur].p,false));
+
+/* pinch: zoom pages only, bars stay fixed */
+(function(){let d0=0,z0=100,pinching=false;
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+const main=document.querySelector('main');
+main.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;d0=dist(e.touches);z0=zoom;}},{passive:true});
+main.addEventListener('touchmove',e=>{if(pinching&&e.touches.length===2){e.preventDefault();setZoom(z0*dist(e.touches)/d0);}},{passive:false});
+const end=e=>{if(e.touches.length<2)pinching=false;};
+main.addEventListener('touchend',end);main.addEventListener('touchcancel',end);
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
 </script>
 </body>
 </html>
