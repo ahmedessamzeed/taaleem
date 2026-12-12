@@ -90,8 +90,8 @@ body.tr-open #trPanel{display:block}
 #trPanel{padding:14px;background:#f4f4f1;border-top:1px solid #c9c7bd;border-inline-start:1px solid #c9c7bd;box-shadow:-6px -6px 24px rgba(34,40,43,.14);border-radius:14px 0 0 0}
 #trPanel .head{padding-bottom:10px;border-bottom:1px solid #d8d6cc}
 .trLabel{margin-top:12px;font-size:12px;font-weight:700;color:#5c666b;letter-spacing:.02em}
-#trSrc{margin-top:6px;font-size:19px;line-height:1.85;word-break:break-word;color:var(--ink);direction:ltr;text-align:left;max-height:24vh;overflow-y:auto;white-space:pre-wrap;padding:10px 12px;background:#eef5f3;border:1px solid #b9d2cc;border-inline-start:3px solid var(--accent);border-radius:10px}
-#trOut{margin-top:6px;font-size:20px;line-height:2;word-break:break-word;color:var(--ink);max-height:34vh;overflow-y:auto;white-space:pre-wrap;padding:10px 12px;background:#faf3e3;border:1px solid #e3cf9f;border-inline-start:3px solid var(--gold,#b07d2b);border-radius:10px}
+#trSrc{margin-top:6px;font-size:19px;line-height:1.5;word-break:break-word;color:var(--ink);direction:ltr;text-align:left;max-height:24vh;overflow-y:auto;white-space:pre-wrap;padding:10px 12px;background:#eef5f3;border:1px solid #b9d2cc;border-inline-start:3px solid var(--accent);border-radius:10px}
+#trOut{margin-top:6px;font-size:20px;line-height:1.65;word-break:break-word;color:var(--ink);max-height:34vh;overflow-y:auto;white-space:pre-wrap;padding:10px 12px;background:#faf3e3;border:1px solid #e3cf9f;border-inline-start:3px solid var(--gold,#b07d2b);border-radius:10px}
 .ttsBtn{background:#fff;border:1px solid #c9c7bd;box-shadow:0 1px 2px rgba(34,40,43,.06)}
 #player{background:#f4f4f1;border-top:1px solid #c9c7bd;border-inline-start:1px solid #c9c7bd;box-shadow:-6px -6px 24px rgba(34,40,43,.12);border-radius:14px 0 0 0}
 aside{border-inline-end:1px solid #c9c7bd;box-shadow:4px 0 18px rgba(34,40,43,.06)}
@@ -1125,9 +1125,9 @@ function joinLines(lines){
     const t=cleanLine(l.text); if(!t)return;
     if(!out){out=t;return;}
     if(out.endsWith('-')){out+=t;return;}            // croque- + monsieur -> croque-monsieur
-    if(l.para){out+='\n\n'+t;return;}
+    if(l.para){out+='\n'+t;return;}
     // speaker label starts a new block: "La serveuse : ..."
-    if(/^[^:.!?]{2,32}\s:/.test(t)){out+='\n\n'+t;return;}
+    if(/^[^:.!?]{2,32}\s:/.test(t)){out+='\n'+t;return;}
     out+='\n'+t;
   });
   return out.trim();
@@ -1165,20 +1165,20 @@ function getFormattedSelection(){
   t=t.split('\n').map(cleanLine).filter(Boolean).join('\n');
   // unstick speaker labels and sentences if it arrived as one block
   if(!t.includes('\n')&&t.length>60){
-    t=t.replace(/\s+(?=[A-ZÀ-Þ][^:.!?]{1,30}\s:)/g,'\n\n');
+    t=t.replace(/\s+(?=[A-ZÀ-Þ][^:.!?]{1,30}\s:)/g,'\n');
   }
   return t.trim();
 }
 function formatArabic(t){
-  t=(t||'').replace(/\r/g,'').replace(/[ \t]+/g,' ').trim();
+  t=(t||'').replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
   if(!t)return t;
   // keep speaker labels on own block
-  t=t.replace(/\s+(?=[^\s:.!?؟]{2,30}\s*:)/g,'\n\n');
+  t=t.replace(/\s+(?=[^\s:.!?؟]{2,30}\s*:)/g,'\n');
   if(!t.includes('\n')&&t.length>90){
     // one long block: one sentence per line
     t=t.replace(/([.؟!])\s+(?=\S)/g,'$1\n');
   }
-  return t.replace(/\n{3,}/g,'\n\n').trim();
+  return t.replace(/\n{2,}/g,'\n').trim();
 }
 
 function showTr(show){
@@ -1221,7 +1221,7 @@ async function doTranslate(sel){
   try{
     const parts=[];
     for(const c of chunks)parts.push(await translateChunk(c));
-    $('#trOut').textContent=formatArabic(parts.join('\n\n'))||'مفيش ترجمة';
+    $('#trOut').textContent=formatArabic(parts.join('\n'))||'مفيش ترجمة';
   }catch(e){$('#trOut').textContent='الترجمة محتاجة إنترنت، اتأكد إن النت شغال على اللاب';}
 }
 
