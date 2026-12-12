@@ -790,7 +790,6 @@ function buildTextLayer(f){
   const words=((window.TEXTLAYER||{})[p]||[]);
   tl.innerHTML=words.map(w=>`<span data-x="${w[0]}" data-y="${w[1]}" data-w="${w[2]}" data-h="${w[3]}" data-t="${esc(w[4]).replace(/"/g,'&quot;')}" style="left:${w[0]}%;top:${w[1]}%;font-size:${w[3].toFixed(3)}cqh">${esc(w[4])} </span>`).join('');
   fitTextLayer(tl);requestAnimationFrame(()=>fitTextLayer(tl));
-  if(!tl._ro){tl._ro=new ResizeObserver(()=>{clearTimeout(tl._rt);tl._rt=setTimeout(()=>fitTextLayer(tl),120)});tl._ro.observe(tl);}
 }
 /* fast preview first (1100px), full-res swaps in once page settles */
 function upgradePage(f){const im=f&&f.querySelector('img');if(!im||im.dataset.fullDone)return;im.dataset.fullDone=1;const hi=new Image();hi.onload=()=>{im.src=im.dataset.full};hi.src=im.dataset.full;}
@@ -798,15 +797,15 @@ function upgradeVisible(){Object.values(pageEls).forEach(f=>{const r=f.getBoundi
 /* textlayer (2.7MB) loads after first paint / first touch, not blocking open */
 let tlStarted=false;
 function loadTextLayer(){if(tlStarted)return;tlStarted=true;const sc=document.createElement('script');sc.src='textlayer.js';sc.onload=()=>Object.values(pageEls).forEach(f=>{const r=f.getBoundingClientRect();if(r.bottom>-600&&r.top<innerHeight+600)buildTextLayer(f);});document.head.appendChild(sc);}
-window.addEventListener('load',()=>setTimeout(loadTextLayer,900));
+loadTextLayer(); /* immediately: highlight/selection need it; async so first paint not blocked */
 addEventListener('pointerdown',loadTextLayer,{once:true,passive:true});
 let curBookPage=1;
 const io=new IntersectionObserver(es=>{
   es.forEach(e=>{
     if(e.isIntersecting){
-      buildTextLayer(e.target);
+      if(!window._pinching)buildTextLayer(e.target);
       curBookPage=Math.max(1,+e.target.dataset.p-1);
-      const tgt=e.target;clearTimeout(tgt._upT);tgt._upT=setTimeout(()=>{const r=tgt.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)upgradePage(tgt);},650);
+      const tgt=e.target;clearTimeout(tgt._upT);tgt._upT=setTimeout(()=>{if(window._pinching)return;const r=tgt.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)upgradePage(tgt);},900);
       [1,2,3].forEach(d=>{const nx=pageEls[+e.target.dataset.p+d];if(nx)nx.querySelector('img').loading='eager';});
       $('#pageInd').textContent='صفحة '+curBookPage+' / '+(DATA.totalPages-1);
     }
@@ -826,7 +825,7 @@ $('#pageSearch').addEventListener('keydown',e=>{if(e.key==='Enter')$('#goPage').
 
 /* zoom */
 let zoom=100;
-function setZoom(z){zoom=Math.max(40,Math.min(300,Math.round(z*10)/10));document.documentElement.style.setProperty('--zoom',zoom+'%');$('#zoomPct').textContent=Math.round(zoom)+'%';if(zoom>115&&typeof upgradeVisible==='function')setTimeout(upgradeVisible,60);}
+function setZoom(z){zoom=Math.max(40,Math.min(300,Math.round(z*10)/10));document.documentElement.style.setProperty('--zoom',zoom+'%');$('#zoomPct').textContent=Math.round(zoom)+'%';if(zoom>115&&typeof upgradeVisible==='function'){clearTimeout(window._upIdle);window._upIdle=setTimeout(()=>{if(!window._pinching)upgradeVisible();},900);}}
 $('#zoomIn').onclick=()=>setZoom(zoom+20);
 $('#zoomOut').onclick=()=>setZoom(zoom-20);
 $('#zoomPct').onclick=()=>setZoom(100);
@@ -874,7 +873,7 @@ function setMode(m){
   $('#colors').classList.toggle('open',penMode||drawMode);
   if(!eraseMode){const c=document.getElementById('eraseCursor');if(c)c.classList.remove('show');}
 }
-$('#penBtn').onclick=()=>setMode(penMode?'':'pen');
+$('#penBtn').onclick=()=>{loadTextLayer();setMode(penMode?'':'pen');};
 $('#drawBtn').onclick=()=>setMode(drawMode?'':'draw');
 $('#eraseBtn').onclick=()=>setMode(eraseMode?'':'erase');
 /* eraser indicator: ring + eraser icon following pointer/finger on the page */
@@ -1280,19 +1279,18 @@ const clampZ=z=>Math.max(40,Math.min(300,z));
 function frame(){
   raf=0;if(!on)return;
   /* ease toward target: smooths finger jitter */
-  sC+=(sT-sC)*.45;txC+=(txT-txC)*.45;tyC+=(tyT-tyC)*.45;
+  sC=sT;txC=txT;tyC=tyT; /* 1:1 with fingers: smoothing lag read as stutter */
   box.style.transform='translate('+txC.toFixed(1)+'px,'+tyC.toFixed(1)+'px) scale('+sC.toFixed(4)+')';
   pct.textContent=Math.round(clampZ(z0*sC))+'%';
-  if(Math.abs(sT-sC)>.0005||Math.abs(txT-txC)>.5||Math.abs(tyT-tyC)>.5)raf=requestAnimationFrame(frame);
+
 }
 function kick(){if(!raf)raf=requestAnimationFrame(frame);}
 main.addEventListener('touchstart',e=>{
   if(e.touches.length!==2)return;
-  on=true;d0=dist(e.touches)||1;z0=zoom;m0=m1=mid(e.touches);
+  on=true;window._pinching=true;d0=dist(e.touches)||1;z0=zoom;m0=m1=mid(e.touches);
   const r=box.getBoundingClientRect();ox=m0.x-r.left;oy=m0.y-r.top;
   sT=sC=1;txT=txC=tyT=tyC=0;
   box.style.transformOrigin=ox+'px '+oy+'px';
-  box.style.willChange='transform';
   main.style.touchAction='none';
 },{passive:true});
 main.addEventListener('touchmove',e=>{
@@ -1307,11 +1305,11 @@ main.addEventListener('touchmove',e=>{
 function end(e){
   if(lock&&e.touches.length===0){lock=false;main.style.touchAction='';return;}
   if(!on||e.touches.length>=2)return;
-  on=false;if(raf)cancelAnimationFrame(raf);raf=0;
+  on=false;window._pinching=false;if(raf)cancelAnimationFrame(raf);raf=0;
   /* commit exactly what is on screen (smoothed sC/txC/tyC), never the
      finger target sT the smoothing had not reached yet = no jump */
   const target={x:m0.x+txC,y:m0.y+tyC};
-  box.style.transform='';box.style.transformOrigin='';box.style.willChange='';
+  box.style.transform='';box.style.transformOrigin='';
   setZoom(clampZ(z0*sC));
   const ratio=zoom/z0;
   /* re-anchor instantly: same content point back under the fingers */
