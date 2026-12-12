@@ -46,6 +46,7 @@ main{flex:1;min-width:0;overflow-x:auto}
 .tl{position:absolute;inset:0;direction:ltr;overflow:hidden;container-type:size;z-index:3;user-select:text;-webkit-user-select:text}
 .tl span{position:absolute;color:transparent;white-space:nowrap;line-height:1;user-select:text;-webkit-user-select:text;cursor:text;padding:0;margin:0;transform-origin:0 0;font-family:Arial,sans-serif}
 .tl span::selection{background:rgba(14,107,110,.42)}
+.tl span.selw{background:rgba(14,107,110,.42);border-radius:2px}
 .hl{position:absolute;inset:0;z-index:2;pointer-events:none;direction:ltr}
 .hl i{position:absolute;background:rgba(255,230,60,.48);border-radius:2px;pointer-events:auto}
 body.pen .tl,body.draw .tl{pointer-events:none}
@@ -799,7 +800,7 @@ function buildTextLayer(f){
   words.forEach(w=>{ if(_py!==null&&Math.abs(w[1]-_py)>Math.max(0.55,_ph*0.55))_html+='<br>'; _py=w[1];_ph=w[3];
     _html+=`<span data-x="${w[0]}" data-y="${w[1]}" data-w="${w[2]}" data-h="${w[3]}" data-t="${esc(w[4]).replace(/"/g,'&quot;')}" style="left:${w[0]}%;top:${w[1]}%;font-size:${w[3].toFixed(3)}cqh">${esc(w[4])} </span>`; });
   tl.innerHTML=_html;
-  fitTextLayer(tl);requestAnimationFrame(()=>fitTextLayer(tl));
+  fitTextLayer(tl);
 }
 /* fast preview first (1100px), full-res swaps in once page settles */
 function upgradePage(f){if(window._pinching){setTimeout(()=>upgradePage(f),900);return;}const im=f&&f.querySelector('img');if(!im||im.dataset.fullDone)return;im.dataset.fullDone=1;const hi=new Image();hi.onload=()=>{if(window._pinching){im.dataset.fullDone='';setTimeout(()=>upgradePage(f),900);return;}im.src=im.dataset.full};hi.src=im.dataset.full;}
@@ -807,7 +808,7 @@ function upgradeVisible(){Object.values(pageEls).forEach(f=>{const r=f.getBoundi
 /* textlayer (2.7MB) loads after first paint / first touch, not blocking open */
 let tlStarted=false;
 function loadTextLayer(){if(tlStarted)return;tlStarted=true;const sc=document.createElement('script');sc.src='textlayer.js';sc.onload=()=>Object.values(pageEls).forEach(f=>{const r=f.getBoundingClientRect();if(r.bottom>-600&&r.top<innerHeight+600)buildTextLayer(f);});document.head.appendChild(sc);}
-loadTextLayer(); /* immediately: highlight/selection need it; async so first paint not blocked */
+if(window.requestIdleCallback)requestIdleCallback(loadTextLayer,{timeout:1200});else setTimeout(loadTextLayer,400);
 addEventListener('pointerdown',loadTextLayer,{once:true,passive:true});
 let curBookPage=1;
 const io=new IntersectionObserver(es=>{
@@ -816,7 +817,7 @@ const io=new IntersectionObserver(es=>{
     if(e.isIntersecting){
       if(!window._pinching)buildTextLayer(e.target);
       curBookPage=Math.max(1,+e.target.dataset.p-1);
-      const tgt=e.target;clearTimeout(tgt._upT);tgt._upT=setTimeout(()=>{if(window._pinching)return;const r=tgt.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)upgradePage(tgt);},900);
+      const tgt=e.target;clearTimeout(tgt._upT);tgt._upT=setTimeout(()=>{if(window._pinching)return;const r=tgt.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)upgradePage(tgt);const nx=pageEls[+tgt.dataset.p+1];if(nx&&!window._pinching){const ni=nx.querySelector('img');if(ni&&!ni.dataset.fullDone){const pre=new Image();pre.src=ni.dataset.full;}}},150);
       [1,2,3].forEach(d=>{const nx=pageEls[+e.target.dataset.p+d];if(nx)nx.querySelector('img').loading='eager';});
       $('#pageInd').textContent='صفحة '+curBookPage+' / '+(DATA.totalPages-1);
     }
@@ -1111,6 +1112,62 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!/SELECT|INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();$('#playBtn').click();}
 });
 
+
+/* smooth mouse text selection: native selection over absolutely-positioned
+   scaled word spans flickers/jumps lines. Mark exact word spans instead
+   (same nearestWord snap as highlighter), stable boxes, exact copy.
+   Touch keeps native long-press selection. */
+let selAnchor=null,selDragging=false;
+function clearSelw(){document.querySelectorAll('.tl span.selw').forEach(sp=>sp.classList.remove('selw'));}
+function wordAt(e){
+  const wrap=e.target.closest&&e.target.closest('.pagewrap'); if(!wrap)return null;
+  const f=wrap.closest('.page'), p=+f.dataset.p;
+  buildTextLayer(f);
+  const words=((window.TEXTLAYER||{})[p]||[]); if(!words.length)return null;
+  const idx=nearestWord(words,localPoint(wrap,e));
+  return idx<0?null:{p,idx};
+}
+function paintSelw(a,b){
+  clearSelw();
+  const lo=a.p<b.p||(a.p===b.p&&a.idx<=b.idx)?a:b, hi=lo===a?b:a;
+  for(let p=lo.p;p<=hi.p;p++){
+    const f=pageEls[p]; if(!f)continue; buildTextLayer(f);
+    const spans=f.querySelectorAll('.tl span');
+    const from=p===lo.p?lo.idx:0, to=p===hi.p?hi.idx:spans.length-1;
+    for(let i=from;i<=to&&i<spans.length;i++)spans[i].classList.add('selw');
+  }
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||penMode||eraseMode||drawMode)return;
+  if(!e.target.closest||!e.target.closest('.tl'))return;
+  const w=wordAt(e); if(!w)return;
+  e.preventDefault(); /* no native selection flicker */
+  selAnchor=w; selDragging=true; paintSelw(w,w);
+  const mv=ev=>{
+    const wrap=ev.target.closest&&ev.target.closest('.pagewrap');
+    const f=wrap?wrap.closest('.page'):null;
+    if(!f){const cur=wordAt(ev); if(cur)paintSelw(selAnchor,cur); return;}
+    const p=+f.dataset.p, words=((window.TEXTLAYER||{})[p]||[]); if(!words.length)return;
+    const pt=localPoint(wrap,ev);
+    /* extent by reading order, not nearest-word: nearest jumps between
+       lines when the pointer is between them (the flicker). Lines above
+       the pointer line are fully in, current line up to pointer x. */
+    let idx=-1;
+    for(let i=0;i<words.length;i++){const w=words[i],cy=w[1]+w[3]/2;
+      if(cy<pt.y-w[3]*0.5||(Math.abs(cy-pt.y)<=w[3]*0.9&&w[0]+w[2]/2<=pt.x))idx=i;}
+    if(idx<0)idx=nearestWord(words,pt);
+    if(idx>=0)paintSelw(selAnchor,{p,idx});
+  };
+  const up=()=>{selDragging=false;document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);
+    if(trMode){const t=getFormattedSelection(); if(t&&t!==lastSel){lastSel=t;doTranslate(t);}}};
+  document.addEventListener('pointermove',mv,true);
+  document.addEventListener('pointerup',up,true);
+},true);
+document.addEventListener('copy',e=>{
+  const t=getFormattedSelection();
+  if(t&&document.querySelector('.tl span.selw')){e.preventDefault();e.clipboardData.setData('text/plain',t);}
+});
+
 /* translation */
 /* --- clean selection formatting: lines/paragraphs, not stuck together --- */
 function cleanLine(t){
@@ -1136,7 +1193,9 @@ function joinLines(lines){
   return out.trim();
 }
 function getFormattedSelection(){
+  const marked=[...document.querySelectorAll('.tl span.selw')];
   const sel=window.getSelection();
+  if(marked.length){const lines=[];let cur=null,lastY=null,lastPage=null,lastH=1.2;marked.forEach(sp=>{const page=sp.closest('.page')?sp.closest('.page').dataset.p:'';const y=parseFloat(sp.dataset.y)||0;const h=parseFloat(sp.dataset.h)||1.2;const word=(sp.dataset.t||'').trim();if(!word)return;if(!cur||page!==lastPage||Math.abs(y-lastY)>Math.max(0.55,lastH*0.55)){cur={text:word,para:!!(lines.length&&(page!==lastPage||(y-lastY)>lastH*2.1))};lines.push(cur);}else cur.text+=' '+word;lastY=y;lastPage=page;lastH=h;});const out=joinLines(lines);if(out)return out;}
   if(!sel||sel.isCollapsed||!sel.rangeCount)return '';
   const range=sel.getRangeAt(0);
   const spans=[...document.querySelectorAll('.tl span')].filter(sp=>range.intersectsNode(sp));
