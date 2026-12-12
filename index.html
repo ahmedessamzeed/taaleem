@@ -148,6 +148,9 @@ aside{top:var(--barH);height:calc(100dvh - var(--barH))}
 main{touch-action:pan-x pan-y;overflow-anchor:none}body{overflow-anchor:none}
 /* no double-tap zoom on UI/icons (iOS ignores user-scalable=no); pages keep custom pinch via main pan-only */
 html,button,input,select,#topbar,aside,#player,#trPanel{touch-action:manipulation}
+/* selection = touched words/lines only, never whole page/UI */
+body{-webkit-user-select:none;user-select:none}
+input,select,textarea,#trSrc,#trOut,.tl span{-webkit-user-select:text;user-select:text}
 #player,#trPanel{transform:none;padding-bottom:calc(12px + var(--sab));padding-right:calc(14px + var(--sar))}
 @media(max-width:820px){
  aside{top:var(--barH)}
@@ -790,7 +793,10 @@ function buildTextLayer(f){
   const p=+f.dataset.p, tl=f.querySelector('.tl');
   if(tl.dataset.done||!window.TEXTLAYER)return; tl.dataset.done=1;
   const words=((window.TEXTLAYER||{})[p]||[]);
-  tl.innerHTML=words.map(w=>`<span data-x="${w[0]}" data-y="${w[1]}" data-w="${w[2]}" data-h="${w[3]}" data-t="${esc(w[4]).replace(/"/g,'&quot;')}" style="left:${w[0]}%;top:${w[1]}%;font-size:${w[3].toFixed(3)}cqh">${esc(w[4])} </span>`).join('');
+  let _html='',_py=null,_ph=1.2;
+  words.forEach(w=>{ if(_py!==null&&Math.abs(w[1]-_py)>Math.max(0.55,_ph*0.55))_html+='<br>'; _py=w[1];_ph=w[3];
+    _html+=`<span data-x="${w[0]}" data-y="${w[1]}" data-w="${w[2]}" data-h="${w[3]}" data-t="${esc(w[4]).replace(/"/g,'&quot;')}" style="left:${w[0]}%;top:${w[1]}%;font-size:${w[3].toFixed(3)}cqh">${esc(w[4])} </span>`; });
+  tl.innerHTML=_html;
   fitTextLayer(tl);requestAnimationFrame(()=>fitTextLayer(tl));
 }
 /* fast preview first (1100px), full-res swaps in once page settles */
