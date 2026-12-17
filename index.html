@@ -175,6 +175,13 @@ aside{width:var(--sideW);flex-basis:var(--sideW)}
  body.side-open #player{display:block}
  body.side-open.tr-open #player{display:none!important}
 }
+/* printed listening icon hotspot beside DIALOGUE */
+.spot{position:absolute;z-index:5;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.spot:hover,.spot:focus-visible{border-color:rgba(14,107,110,.75);background:rgba(14,107,110,.12);outline:none}
+.spot.playing{border-color:#0e6e6e;background:rgba(14,107,110,.18);animation:spotPulse 1.2s ease-in-out infinite}
+@keyframes spotPulse{0%,100%{box-shadow:0 0 0 0 rgba(14,107,110,.45)}50%{box-shadow:0 0 0 10px rgba(14,107,110,0)}}
+body.pen .spot,body.erase .spot,body.draw .spot{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.spot.playing{animation:none}}
 </style>
 </head>
 <body>
@@ -803,6 +810,26 @@ function buildTextLayer(f){
   words.forEach((w,_i)=>{ if(_py!==null&&Math.abs(w[1]-_py)>Math.max(0.55,_ph*0.55))_html+='<br>'; _py=w[1];_ph=w[3];
     _html+=`<span data-i="${_i}" data-x="${w[0]}" data-y="${w[1]}" data-w="${w[2]}" data-h="${w[3]}" data-t="${esc(w[4]).replace(/"/g,'&quot;')}" style="left:${w[0]}%;top:${w[1]}%;font-size:${w[3].toFixed(3)}cqh">${esc(w[4])} </span>`; });
   tl.innerHTML=_html;
+  /* listening hotspots: printed headphone icon right of each DIALOGUE,
+     matched in order to this page's lessons (63 icons book-wide) */
+  const _dlg=words.filter(w=>w[4]==='DIALOGUE');
+  const _les=DATA.lessons.map((l,i)=>[l,i]).filter(([l])=>l.p===p);
+  _dlg.forEach((w,k)=>{
+    if(!_les[k])return;
+    const b=document.createElement('button');
+    b.className='spot';b.type='button';b.dataset.lesson=_les[k][1];
+    b.title='استماع: '+_les[k][0].t;b.setAttribute('aria-label',b.title);
+    b.style.cssText=`left:${(w[0]+w[2]+0.2).toFixed(2)}%;top:${(w[1]-0.8).toFixed(2)}%;width:4.6%;height:3.6%`;
+    b.addEventListener('pointerdown',e=>e.stopPropagation());
+    b.onclick=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(penMode||eraseMode||drawMode)return;
+      const i=+b.dataset.lesson;
+      if(i===cur&&audio.getAttribute('src')){audio.paused?audio.play().catch(()=>{}):audio.pause();}
+      else select(i,true,false);
+    };
+    tl.appendChild(b);
+  });
   fitTextLayer(tl);
 }
 /* fast preview first (1100px), full-res swaps in once page settles */
@@ -1206,8 +1233,8 @@ $('#tocBtn').onclick=()=>{
     }
   });
 };
-audio.onplay=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.add('playing')};
-audio.onpause=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.remove('playing')};
+audio.onplay=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.add('playing');document.querySelectorAll('.spot').forEach(b=>b.classList.toggle('playing',+b.dataset.lesson===cur))};
+audio.onpause=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.remove('playing');document.querySelectorAll('.spot.playing').forEach(b=>b.classList.remove('playing'))};
 audio.onended=()=>{ if(cur<63)select(cur+1,true); };
 audio.ontimeupdate=()=>{ if(audio.duration)$('#seek').value=audio.currentTime/audio.duration*1000; $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration); };
 $('#seek').oninput=e=>{ if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration; };
