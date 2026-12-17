@@ -748,6 +748,8 @@ const HL_PALETTE=[['أصفر كناري','#FFF176'],['أصفر ذهبي هادي
 const _rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
 const HL_COLORS=['rgba(255,224,40,.55)','rgba(110,230,145,.52)','rgba(255,140,185,.52)','rgba(110,185,255,.52)',...HL_PALETTE.map(c=>_rgba(c[1],.78))];
 let hlColor=4;try{const _c=parseInt(localStorage.getItem('vb-hl-color')||'4',10);if(_c>=4&&_c<HL_COLORS.length)hlColor=_c;}catch(e){}
+/* merged palette: ذهبي->كناري، فستقي->نعناعي، ثلجي->سماوي، عسلي->خوخي، ليموني->كناري (old highlights still render via HL_COLORS) */
+hlColor={5:4,7:6,9:8,12:11,14:4}[hlColor]||hlColor;
 const pad=n=>String(n).padStart(3,'0');
 const fmt=s=>isNaN(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -992,11 +994,11 @@ document.addEventListener('keydown',e=>{
 (()=>{const box=$('#colors');
 box.innerHTML='<button type="button" class="cnav" id="cPrev" aria-label="ألوان سابقة">\u2039</button><div class="cview" id="cView"><div class="cg"></div></div><button type="button" class="cnav" id="cNext" aria-label="ألوان تالية">\u203a</button>';
 const view=box.querySelector('#cView'),grid=box.querySelector('.cg'),prev=box.querySelector('#cPrev'),next=box.querySelector('#cNext');
-HL_PALETTE.forEach((c,k)=>{const i=k+4;const b=document.createElement('button');b.type='button';b.className='cdot';
-  b.title=c[0];b.setAttribute('aria-label','لون التظليل: '+c[0]);b.style.background=c[1];
+[0,2,4,6,7,9,11].forEach(k=>{const c=HL_PALETTE[k];const i=k+4;const b=document.createElement('button');b.type='button';b.className='cdot';
+  b.dataset.idx=i;b.title=c[0];b.setAttribute('aria-label','لون التظليل: '+c[0]);b.style.background=c[1];
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg>';
   if(i===hlColor)b.classList.add('on');
-  b.onclick=()=>{if(view.dataset.dragged)return;hlColor=i;try{localStorage.setItem('vb-hl-color',String(i))}catch(e){}grid.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===k));};
+  b.onclick=()=>{if(view.dataset.dragged)return;hlColor=i;try{localStorage.setItem('vb-hl-color',String(i))}catch(e){}grid.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.idx===i));};
   grid.appendChild(b);});
 const step=()=>{const b=grid.querySelector('button');return b?(b.offsetWidth+6)*3:96;};
 prev.onclick=()=>view.scrollBy({left:-step(),behavior:'smooth'});
