@@ -45,15 +45,15 @@ main{flex:1;min-width:0;overflow-x:auto}
 .page img{width:100%;height:100%;display:block;cursor:default;user-select:none;-webkit-user-drag:none;filter:contrast(1.04) saturate(1.1)}
 .tl{position:absolute;inset:0;direction:ltr;overflow:hidden;container-type:size;z-index:3;user-select:text;-webkit-user-select:text}
 .tl span{position:absolute;color:transparent;white-space:nowrap;line-height:1;user-select:text;-webkit-user-select:text;cursor:text;padding:0;margin:0;transform-origin:0 0;font-family:Arial,sans-serif}
-.tl span::selection{background:rgba(14,107,110,.42)}
-.tl span.selw{background:rgba(14,107,110,.42);border-radius:2px}
+.tl span::selection{background:rgba(14,107,110,.35)}
+.tl span.selw{background:rgba(14,107,110,.35);mix-blend-mode:multiply;border-radius:2px}
 /* karaoke follow-along: وردي هادئ #F8BBD0, distinct from teal selection */
-.tl span.kara{background:rgba(248,187,208,.70);border-radius:2px;box-shadow:0 0 0 1px rgba(240,140,180,.45)}
+.tl span.kara{background:rgba(248,187,208,.55);mix-blend-mode:multiply;border-radius:2px;box-shadow:0 0 0 1px rgba(240,140,180,.35)}
 /* mouse uses custom word selection; native selection on top flickers.
    Touch devices keep native long-press selection. */
 @media(hover:hover) and (pointer:fine){.tl,.tl span{user-select:none;-webkit-user-select:none}}
 .hl{position:absolute;inset:0;z-index:2;pointer-events:none;direction:ltr}
-.hl i{position:absolute;background:rgba(255,230,60,.48);border-radius:2px;pointer-events:auto}
+.hl i{position:absolute;background:rgba(255,230,60,.48);mix-blend-mode:multiply;border-radius:2px;pointer-events:auto}
 body.pen .tl,body.draw .tl{pointer-events:none}
 body.pen .hl i,body.draw .hl i,body.pen .ink path,body.draw .ink path{pointer-events:none}
 body.pen .pagewrap,body.draw .pagewrap{cursor:crosshair;touch-action:none}
@@ -744,12 +744,13 @@ const $=s=>document.querySelector(s);
 const audio=$('#audio'), side=$('#side'), mainEl=$('#main');
 let cur=0, trMode=false, penMode=false, eraseMode=false, drawMode=false, rot=0;
 /* old 4 kept first so saved highlights (index 0-3) render unchanged */
-const HL_PALETTE=[['أصفر كناري','#FFF176'],['أصفر ذهبي هادي','#FFE082'],['أخضر نعناعي','#A5D6A7'],['أخضر فستقي','#B9F6CA'],['سماوي هادي','#81D4FA'],['أزرق ثلجي','#B3E5FC'],['تركواز فاتح','#80DEEA'],['خوخي دافئ','#FFCC80'],['عسلي فاتح','#FFE0B2'],['وردي هادي','#F8BBD0'],['ليموني فاتح','#E6EE9C'],['لافندر هادي','#D1C4E9']];
+const HL_PALETTE=[['أصفر كناري','#FFF176'],['أصفر ذهبي هادي','#FFE082'],['أخضر نعناعي','#A5D6A7'],['أخضر فستقي','#B9F6CA'],['سماوي هادي','#81D4FA'],['أزرق ثلجي','#B3E5FC'],['تركواز فاتح','#80DEEA'],['خوخي دافئ','#FFCC80'],['عسلي فاتح','#FFE0B2'],['وردي هادي','#F8BBD0'],['ليموني فاتح','#E6EE9C'],['لافندر هادي','#D1C4E9'],['أصفر','#FFD54F'],['أخضر','#66BB6A'],['أزرق','#42A5F5'],['برتقالي','#FF8A65'],['وردي','#F06292'],['بنفسجي','#BA68C8']];
 const _rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
-const HL_COLORS=['rgba(255,224,40,.55)','rgba(110,230,145,.52)','rgba(255,140,185,.52)','rgba(110,185,255,.52)',...HL_PALETTE.map(c=>_rgba(c[1],.78))];
+const HL_COLORS=['rgba(255,224,40,.55)','rgba(110,230,145,.52)','rgba(255,140,185,.52)','rgba(110,185,255,.52)',...HL_PALETTE.slice(0,12).map(c=>_rgba(c[1],.78)),...HL_PALETTE.slice(12).map(c=>_rgba(c[1],.50))];
 let hlColor=4;try{const _c=parseInt(localStorage.getItem('vb-hl-color')||'4',10);if(_c>=4&&_c<HL_COLORS.length)hlColor=_c;}catch(e){}
-/* merged palette: ذهبي->كناري، فستقي->نعناعي، ثلجي->سماوي، عسلي->خوخي، ليموني->كناري (old highlights still render via HL_COLORS) */
-hlColor={5:4,7:6,9:8,12:11,14:4}[hlColor]||hlColor;
+/* strong distinct palette (indices 16-21): saved choice maps to nearest new color; old highlights still render via HL_COLORS */
+hlColor={4:16,5:16,14:16,6:17,7:17,8:18,9:18,10:18,11:19,12:19,13:20,15:21}[hlColor]||hlColor;
+if(hlColor<16||hlColor>21)hlColor=16;
 const pad=n=>String(n).padStart(3,'0');
 const fmt=s=>isNaN(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -785,7 +786,7 @@ function restoreSnap(j){const o=JSON.parse(j);HL=o.HL||{};INK=o.INK||{};saveHL()
 function syncUndoBtns(){const u=$('#undoBtn'),r=$('#redoBtn');if(u)u.disabled=!undoStack.length;if(r)r.disabled=!redoStack.length;}
 function doUndo(){if(!undoStack.length)return;redoStack.push(snap());restoreSnap(undoStack.pop());syncUndoBtns();}
 function doRedo(){if(!redoStack.length)return;undoStack.push(snap());restoreSnap(redoStack.pop());syncUndoBtns();}
-const INK_COLORS=['#e6c200','#1d9e57','#e05299','#2470c9','#c9a227','#d99a16','#2e7d32','#00a152','#0288d1','#039be5','#00838f','#ef6c00','#fb8c00','#c2185b','#9e9d24','#6a1b9a'];
+const INK_COLORS=['#e6c200','#1d9e57','#e05299','#2470c9','#c9a227','#d99a16','#2e7d32','#00a152','#0288d1','#039be5','#00838f','#ef6c00','#fb8c00','#c2185b','#9e9d24','#6a1b9a','#f9a825','#2e7d32','#1565c0','#e64a19','#c2185b','#6a1b9a'];
 function renderInk(p,svgEl){
   svgEl.innerHTML='';
   (INK[p]||[]).forEach((d,idx)=>{
@@ -994,7 +995,7 @@ document.addEventListener('keydown',e=>{
 (()=>{const box=$('#colors');
 box.innerHTML='<button type="button" class="cnav" id="cPrev" aria-label="ألوان سابقة">\u2039</button><div class="cview" id="cView"><div class="cg"></div></div><button type="button" class="cnav" id="cNext" aria-label="ألوان تالية">\u203a</button>';
 const view=box.querySelector('#cView'),grid=box.querySelector('.cg'),prev=box.querySelector('#cPrev'),next=box.querySelector('#cNext');
-[0,2,4,6,7,9,11].forEach(k=>{const c=HL_PALETTE[k];const i=k+4;const b=document.createElement('button');b.type='button';b.className='cdot';
+[12,13,14,15,16,17].forEach(k=>{const c=HL_PALETTE[k];const i=k+4;const b=document.createElement('button');b.type='button';b.className='cdot';
   b.dataset.idx=i;b.title=c[0];b.setAttribute('aria-label','لون التظليل: '+c[0]);b.style.background=c[1];
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg>';
   if(i===hlColor)b.classList.add('on');
