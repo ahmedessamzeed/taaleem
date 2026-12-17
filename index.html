@@ -829,8 +829,8 @@ function buildTextLayer(f){
       e.preventDefault();e.stopPropagation();clearSelw();const _s=getSelection();if(_s)_s.removeAllRanges();
       if(penMode||eraseMode||drawMode)return;
       const i=+b.dataset.lesson;
-      if(i===cur&&audio.getAttribute('src')){audio.paused?audio.play().catch(()=>{}):audio.pause();}
-      else select(i,true,false);
+      if(i===cur&&audio.getAttribute('src')){singleMode=true;audio.paused?audio.play().catch(()=>{}):audio.pause();}
+      else select(i,true,false,true);
     };
     tl.appendChild(b);
   });
@@ -1207,7 +1207,9 @@ function attachPen(f,p){
 }
 
 /* lessons + audio */
-function select(i,play,scroll=true){
+let singleMode=false; /* icon playback: stop at end, no auto-advance */
+function select(i,play,scroll=true,single=false){
+  singleMode=single;
   cur=Math.max(0,Math.min(63,i));const l=DATA.lessons[cur];
   document.querySelectorAll('.lesson').forEach(e=>e.classList.remove('active','playing'));
   const el=$('#lesson'+cur); if(el){el.classList.add('active');el.closest('.unit').classList.add('open');}
@@ -1240,7 +1242,7 @@ $('#tocBtn').onclick=()=>{
 };
 audio.onplay=()=>{if(!kara||kara.lesson!==cur)buildKara(cur);updateKara();$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.add('playing');document.querySelectorAll('.spot').forEach(b=>b.classList.toggle('playing',+b.dataset.lesson===cur))};
 audio.onpause=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.remove('playing');document.querySelectorAll('.spot.playing').forEach(b=>b.classList.remove('playing'))};
-audio.onended=()=>{clearKara();kara=null; if(cur<63)select(cur+1,true); };
+audio.onended=()=>{clearKara();kara=null;document.querySelectorAll('.spot.playing').forEach(b=>b.classList.remove('playing'));const el=$('#lesson'+cur);if(el)el.classList.remove('playing'); if(!singleMode&&cur<63)select(cur+1,true); };
 audio.ontimeupdate=()=>{ if(audio.duration)$('#seek').value=audio.currentTime/audio.duration*1000; $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration); updateKara(); };
 audio.addEventListener('seeked',updateKara);
 audio.addEventListener('loadedmetadata',()=>{if(!kara||kara.lesson!==cur)buildKara(cur);updateKara();});
