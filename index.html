@@ -65,6 +65,11 @@ body.erase .pagewrap{cursor:none;touch-action:none}
 #eraseBtn.on::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:8px;height:8px;border-radius:50%;background:#c0392b;border:1.5px solid #fff}
 #eraseCursor{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:2.5px solid #c0392b;border-radius:50%;background:rgba(253,232,232,.55);z-index:90;pointer-events:none;display:none;place-items:center;color:#c0392b;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #eraseCursor svg{width:22px;height:22px}
+#eraseSizes{display:none;align-items:center;gap:5px;padding:0 4px}
+#eraseSizes.open{display:flex}
+#eraseSizes button{min-width:0;width:30px;height:30px;border-radius:50%;padding:0;display:grid;place-items:center;background:#fff;border:1.5px solid #b9b7ab;cursor:pointer}
+#eraseSizes button i{display:block;border-radius:50%;border:2px solid #c0392b;background:rgba(253,232,232,.8)}
+#eraseSizes button.on{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.4)}
 #eraseCursor.show{display:grid}
 @media print{#eraseCursor{display:none!important}}
 #undoBtn:disabled,#redoBtn:disabled{opacity:.35;cursor:default}
@@ -204,6 +209,7 @@ body.pen .spot,body.erase .spot,body.draw .spot{pointer-events:none}
   <button id="drawBtn" title="قلم الرسم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.6 7.6"/><circle cx="11" cy="11" r="2"/></svg></button>
   <div id="colors"></div>
   <button id="eraseBtn" title="ممحاة: اضغط على التظليل أو الرسم لمسحه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4L12 4l8 8-7.5 7.5"/><path d="M6 21h15"/></svg></button>
+  <div id="eraseSizes" role="group" aria-label="حجم الممحاة"></div>
   <button id="undoBtn" title="تراجع (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></button>
   <button id="redoBtn" title="تقدم (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h3"/></svg></button>
   <span class="tb-sep"></span>
@@ -917,11 +923,30 @@ function setMode(m){
   $('#eraseBtn').classList.toggle('on',eraseMode);
   $('#drawBtn').classList.toggle('on',drawMode);
   $('#colors').classList.toggle('open',penMode||drawMode);
+  $('#eraseSizes').classList.toggle('open',eraseMode);
   if(!eraseMode){const c=document.getElementById('eraseCursor');if(c)c.classList.remove('show');}
 }
 $('#penBtn').onclick=()=>{loadTextLayer();setMode(penMode?'':'pen');};
 $('#drawBtn').onclick=()=>setMode(drawMode?'':'draw');
 $('#eraseBtn').onclick=()=>setMode(eraseMode?'':'erase');
+/* eraser sizes: ring diameter in screen px; erasing radius follows it */
+const ERASE_SIZES=[{d:24,label:'ممحاة صغيرة'},{d:44,label:'ممحاة متوسطة'},{d:72,label:'ممحاة كبيرة'},{d:104,label:'ممحاة كبيرة جدًا'}];
+let eraseSizeIdx=Math.min(ERASE_SIZES.length-1,Math.max(0,parseInt(localStorage.getItem('vb-erase-size')||'1',10)||0));
+function applyEraseSize(){
+  const d=ERASE_SIZES[eraseSizeIdx].d,c=document.getElementById('eraseCursor');
+  c.style.width=d+'px';c.style.height=d+'px';c.style.margin=(-d/2)+'px 0 0 '+(-d/2)+'px';
+  const ic=c.querySelector('svg'),is=Math.max(12,Math.min(30,d*0.5));
+  ic.style.width=is+'px';ic.style.height=is+'px';
+  document.querySelectorAll('#eraseSizes button').forEach((b,j)=>b.classList.toggle('on',j===eraseSizeIdx));
+}
+ERASE_SIZES.forEach((sz,i)=>{
+  const b=document.createElement('button');b.type='button';b.title=sz.label;b.setAttribute('aria-label',sz.label);
+  const dot=document.createElement('i');const ds=[8,13,19,25][i];dot.style.width=ds+'px';dot.style.height=ds+'px';
+  b.appendChild(dot);
+  b.onclick=()=>{eraseSizeIdx=i;try{localStorage.setItem('vb-erase-size',String(i))}catch(e){}applyEraseSize();};
+  $('#eraseSizes').appendChild(b);
+});
+applyEraseSize();
 /* eraser indicator: ring + eraser icon following pointer/finger on the page */
 const eraseCursor=document.getElementById('eraseCursor');
 function moveEraseCursor(e){
@@ -1121,9 +1146,11 @@ function attachPen(f,p){
       e.preventDefault();e.stopPropagation();
       const eraseAt=ev=>{
         const pt=localPoint(wrap,ev);let changed=false;
+        const wr=wrap.getBoundingClientRect(),rad=ERASE_SIZES[eraseSizeIdx].d/2;
+        const rx=rad/wr.width*100,ry=rad/wr.height*100;
         const hl=HL[p]||[];
         for(let i=hl.length-1;i>=0;i--){const r=hl[i];
-          if(pt.x>=r[0]-0.6&&pt.x<=r[0]+r[2]+0.6&&pt.y>=r[1]-0.6&&pt.y<=r[1]+r[3]+0.6){
+          if(pt.x>=r[0]-rx&&pt.x<=r[0]+r[2]+rx&&pt.y>=r[1]-ry&&pt.y<=r[1]+r[3]+ry){
             if(!changed)pushHistory();hl.splice(i,1);changed=true;break;}}
         if(!changed){const ink=INK[p]||[];
           for(let i=ink.length-1;i>=0;i--){
@@ -1134,7 +1161,7 @@ function attachPen(f,p){
               const vx=b[0]-a[0],vy=b[1]-a[1],L=vx*vx+vy*vy;
               let t=L?((pt.x-a[0])*vx+(pt.y-a[1])*vy)/L:0;t=Math.max(0,Math.min(1,t));
               const dx=pt.x-(a[0]+t*vx),dy=pt.y-(a[1]+t*vy);
-              if(dx*dx+dy*dy<2.6)hit=true;}
+              if((dx*dx)/(rx*rx)+(dy*dy)/(ry*ry)<1)hit=true;}
             if(hit){pushHistory();ink.splice(i,1);changed=true;break;}}}
         if(changed){saveHL();saveInk();renderHL(p,hlEl);renderInk(p,inkEl);}
         return changed;
