@@ -959,7 +959,7 @@ function applyEraseSize(){
   if(num)num.textContent=eraseVal;
   if(dot){const ds=Math.max(8,Math.min(34,d*0.32));dot.style.width=ds+'px';dot.style.height=ds+'px';}
 }
-(()=>{const box=$('#eraseSizes');
+(()=>{const box=$('#eraseSizes');document.body.appendChild(box);
 box.innerHTML='<div class="et"><span>حجم الممحاة</span><span class="ev" id="eraseValNum"></span></div><div class="er"><i class="dot" id="eraseDot"></i><input type="range" id="eraseRange" min="1" max="100" step="1" aria-label="حجم الممحاة من 1 إلى 100"></div>';
 const sl=box.querySelector('#eraseRange');
 sl.addEventListener('input',()=>{eraseVal=Math.min(100,Math.max(1,parseInt(sl.value,10)||1));try{localStorage.setItem('vb-erase-slider',String(eraseVal))}catch(e){}applyEraseSize();});})();
@@ -984,7 +984,7 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();doRedo();}
 });
-(()=>{const box=$('#colors');box.innerHTML='<p class="ct">ألوان التظليل</p><div class="cg"></div>';const grid=box.querySelector('.cg');
+(()=>{const box=$('#colors');document.body.appendChild(box);box.innerHTML='<p class="ct">ألوان التظليل</p><div class="cg"></div>';const grid=box.querySelector('.cg');
 HL_PALETTE.forEach((c,k)=>{const i=k+4;const b=document.createElement('button');b.type='button';
   b.title=c[0];b.setAttribute('aria-label','لون التظليل: '+c[0]);
   b.innerHTML=`<i style="background:${c[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg></i><span>${c[0]}</span>`;
