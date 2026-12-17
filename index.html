@@ -65,11 +65,16 @@ body.erase .pagewrap{cursor:none;touch-action:none}
 #eraseBtn.on::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:8px;height:8px;border-radius:50%;background:#c0392b;border:1.5px solid #fff}
 #eraseCursor{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:2.5px solid #c0392b;border-radius:50%;background:rgba(253,232,232,.55);z-index:90;pointer-events:none;display:none;place-items:center;color:#c0392b;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #eraseCursor svg{width:22px;height:22px}
-#eraseSizes{display:none;align-items:center;gap:5px;padding:0 4px}
-#eraseSizes.open{display:flex}
-#eraseSizes button{min-width:0;width:30px;height:30px;border-radius:50%;padding:0;display:grid;place-items:center;background:#fff;border:1.5px solid #b9b7ab;cursor:pointer}
-#eraseSizes button i{display:block;border-radius:50%;border:2px solid #c0392b;background:rgba(253,232,232,.8)}
-#eraseSizes button.on{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.4)}
+#eraseSizes{display:none;position:fixed;top:54px;inset-inline-start:10px;z-index:70;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 38px rgba(18,58,60,.22);padding:12px 16px 14px;width:min(300px,calc(100vw - 20px));box-sizing:border-box}
+#eraseSizes.open{display:block}
+#eraseSizes .et{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:#123a3c;margin-bottom:8px}
+#eraseSizes .ev{background:#fde8e8;color:#c0392b;border:1px solid #f3c2c2;border-radius:999px;min-width:38px;text-align:center;padding:2px 8px;font-size:13px;direction:ltr}
+#eraseSizes .er{display:flex;align-items:center;gap:10px}
+#eraseSizes .dot{border-radius:50%;border:2px solid #c0392b;background:rgba(253,232,232,.8);flex:0 0 auto}
+#eraseSizes input[type=range]{flex:1;appearance:none;-webkit-appearance:none;height:8px;border-radius:999px;background:linear-gradient(to left,#c0392b var(--fill,25%),#e8e2d4 var(--fill,25%));outline:none;cursor:pointer}
+#eraseSizes input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #c0392b;box-shadow:0 3px 9px rgba(192,57,43,.35);cursor:grab}
+#eraseSizes input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #c0392b;box-shadow:0 3px 9px rgba(192,57,43,.35);cursor:grab}
+#eraseSizes input[type=range]:focus-visible{box-shadow:0 0 0 3px rgba(192,57,43,.35)}
 #eraseCursor.show{display:grid}
 @media print{#eraseCursor{display:none!important}}
 #undoBtn:disabled,#redoBtn:disabled{opacity:.35;cursor:default}
@@ -116,10 +121,18 @@ aside{border-inline-end:1px solid #c9c7bd;box-shadow:4px 0 18px rgba(34,40,43,.0
 #topbar{overflow-x:auto;scrollbar-width:none}
 #topbar::-webkit-scrollbar{display:none}
 #zoomPct{min-width:52px;font-size:13px;color:var(--muted)}
-#colors{display:none;align-items:center;gap:5px;padding:0 4px}
-#colors.open{display:flex}
-#colors button{min-width:0;width:20px;height:20px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
-#colors button.on{box-shadow:0 0 0 2px var(--accent)}
+#colors{display:none;position:fixed;top:54px;inset-inline-start:10px;z-index:70;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 38px rgba(18,58,60,.22);padding:12px 12px 10px;width:min(292px,calc(100vw - 20px));box-sizing:border-box}
+#colors.open{display:block}
+#colors .ct{font-size:13px;font-weight:700;color:#123a3c;margin:0 2px 9px}
+#colors .cg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#colors button{min-width:0;height:auto;border-radius:12px;padding:6px 2px 5px;border:1.5px solid rgba(18,58,60,.14);display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .12s,border-color .12s}
+#colors button:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(18,58,60,.16)}
+#colors button i{width:34px;height:22px;border-radius:8px;border:1px solid rgba(18,58,60,.16);display:grid;place-items:center;font-style:normal;color:#123a3c}
+#colors button i svg{width:14px;height:14px;opacity:0}
+#colors button span{font-size:10.5px;line-height:1.15;color:#3c4448;text-align:center}
+#colors button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),0 5px 12px rgba(18,58,60,.16)}
+#colors button.on i svg{opacity:1}
+#colors button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body.hideSide aside,body.hideSide #player,body.hideSide #trPanel{display:none!important}
 #pages.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
 .rotbox{position:absolute;inset:0}
@@ -726,8 +739,11 @@ const DATA = {
 const $=s=>document.querySelector(s);
 const audio=$('#audio'), side=$('#side'), mainEl=$('#main');
 let cur=0, trMode=false, penMode=false, eraseMode=false, drawMode=false, rot=0;
-const HL_COLORS=['rgba(255,224,40,.55)','rgba(110,230,145,.52)','rgba(255,140,185,.52)','rgba(110,185,255,.52)'];
-let hlColor=0;
+/* old 4 kept first so saved highlights (index 0-3) render unchanged */
+const HL_PALETTE=[['أصفر كناري','#FFF176'],['أصفر ذهبي هادي','#FFE082'],['أخضر نعناعي','#A5D6A7'],['أخضر فستقي','#B9F6CA'],['سماوي هادي','#81D4FA'],['أزرق ثلجي','#B3E5FC'],['تركواز فاتح','#80DEEA'],['خوخي دافئ','#FFCC80'],['عسلي فاتح','#FFE0B2'],['وردي هادي','#F8BBD0'],['ليموني فاتح','#E6EE9C'],['لافندر هادي','#D1C4E9']];
+const _rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+const HL_COLORS=['rgba(255,224,40,.55)','rgba(110,230,145,.52)','rgba(255,140,185,.52)','rgba(110,185,255,.52)',...HL_PALETTE.map(c=>_rgba(c[1],.78))];
+let hlColor=4;try{const _c=parseInt(localStorage.getItem('vb-hl-color')||'4',10);if(_c>=4&&_c<HL_COLORS.length)hlColor=_c;}catch(e){}
 const pad=n=>String(n).padStart(3,'0');
 const fmt=s=>isNaN(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -763,7 +779,7 @@ function restoreSnap(j){const o=JSON.parse(j);HL=o.HL||{};INK=o.INK||{};saveHL()
 function syncUndoBtns(){const u=$('#undoBtn'),r=$('#redoBtn');if(u)u.disabled=!undoStack.length;if(r)r.disabled=!redoStack.length;}
 function doUndo(){if(!undoStack.length)return;redoStack.push(snap());restoreSnap(undoStack.pop());syncUndoBtns();}
 function doRedo(){if(!redoStack.length)return;undoStack.push(snap());restoreSnap(redoStack.pop());syncUndoBtns();}
-const INK_COLORS=['#e6c200','#1d9e57','#e05299','#2470c9'];
+const INK_COLORS=['#e6c200','#1d9e57','#e05299','#2470c9','#c9a227','#d99a16','#2e7d32','#00a152','#0288d1','#039be5','#00838f','#ef6c00','#fb8c00','#c2185b','#9e9d24','#6a1b9a'];
 function renderInk(p,svgEl){
   svgEl.innerHTML='';
   (INK[p]||[]).forEach((d,idx)=>{
@@ -929,23 +945,24 @@ function setMode(m){
 $('#penBtn').onclick=()=>{loadTextLayer();setMode(penMode?'':'pen');};
 $('#drawBtn').onclick=()=>setMode(drawMode?'':'draw');
 $('#eraseBtn').onclick=()=>setMode(eraseMode?'':'erase');
-/* eraser sizes: ring diameter in screen px; erasing radius follows it */
-const ERASE_SIZES=[{d:24,label:'ممحاة صغيرة'},{d:44,label:'ممحاة متوسطة'},{d:72,label:'ممحاة كبيرة'},{d:104,label:'ممحاة كبيرة جدًا'}];
-let eraseSizeIdx=Math.min(ERASE_SIZES.length-1,Math.max(0,parseInt(localStorage.getItem('vb-erase-size')||'1',10)||0));
+/* eraser slider 1-100: ring diameter in screen px; erasing radius follows it exactly */
+let eraseVal=25;try{const _v=parseInt(localStorage.getItem('vb-erase-slider')||'',10);
+  if(_v>=1&&_v<=100)eraseVal=_v;else{const _o=parseInt(localStorage.getItem('vb-erase-size')||'1',10);eraseVal=[10,25,45,70][Math.min(3,Math.max(0,_o||0))];}}catch(e){}
+const eraseDiam=()=>Math.round(14+eraseVal*1.46);
 function applyEraseSize(){
-  const d=ERASE_SIZES[eraseSizeIdx].d,c=document.getElementById('eraseCursor');
+  const d=eraseDiam(),c=document.getElementById('eraseCursor');
   c.style.width=d+'px';c.style.height=d+'px';c.style.margin=(-d/2)+'px 0 0 '+(-d/2)+'px';
-  const ic=c.querySelector('svg'),is=Math.max(12,Math.min(30,d*0.5));
+  const ic=c.querySelector('svg'),is=Math.max(12,Math.min(34,d*0.42));
   ic.style.width=is+'px';ic.style.height=is+'px';
-  document.querySelectorAll('#eraseSizes button').forEach((b,j)=>b.classList.toggle('on',j===eraseSizeIdx));
+  const sl=document.getElementById('eraseRange'),num=document.getElementById('eraseValNum'),dot=document.getElementById('eraseDot');
+  if(sl){sl.value=eraseVal;sl.style.setProperty('--fill',eraseVal+'%');}
+  if(num)num.textContent=eraseVal;
+  if(dot){const ds=Math.max(8,Math.min(34,d*0.32));dot.style.width=ds+'px';dot.style.height=ds+'px';}
 }
-ERASE_SIZES.forEach((sz,i)=>{
-  const b=document.createElement('button');b.type='button';b.title=sz.label;b.setAttribute('aria-label',sz.label);
-  const dot=document.createElement('i');const ds=[8,13,19,25][i];dot.style.width=ds+'px';dot.style.height=ds+'px';
-  b.appendChild(dot);
-  b.onclick=()=>{eraseSizeIdx=i;try{localStorage.setItem('vb-erase-size',String(i))}catch(e){}applyEraseSize();};
-  $('#eraseSizes').appendChild(b);
-});
+(()=>{const box=$('#eraseSizes');
+box.innerHTML='<div class="et"><span>حجم الممحاة</span><span class="ev" id="eraseValNum"></span></div><div class="er"><i class="dot" id="eraseDot"></i><input type="range" id="eraseRange" min="1" max="100" step="1" aria-label="حجم الممحاة من 1 إلى 100"></div>';
+const sl=box.querySelector('#eraseRange');
+sl.addEventListener('input',()=>{eraseVal=Math.min(100,Math.max(1,parseInt(sl.value,10)||1));try{localStorage.setItem('vb-erase-slider',String(eraseVal))}catch(e){}applyEraseSize();});})();
 applyEraseSize();
 /* eraser indicator: ring + eraser icon following pointer/finger on the page */
 const eraseCursor=document.getElementById('eraseCursor');
@@ -967,13 +984,13 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();doRedo();}
 });
-HL_COLORS.forEach((c,i)=>{
-  const b=document.createElement('button');
-  b.style.background=c.replace(/rgba\(([^)]+),\.[0-9]+\)/,'rgb($1)');
-  b.title='لون التظليل والرسم';if(i===0)b.classList.add('on');
-  b.onclick=()=>{hlColor=i;document.querySelectorAll('#colors button').forEach((x,j)=>x.classList.toggle('on',j===i));};
-  $('#colors').appendChild(b);
-});
+(()=>{const box=$('#colors');box.innerHTML='<p class="ct">ألوان التظليل</p><div class="cg"></div>';const grid=box.querySelector('.cg');
+HL_PALETTE.forEach((c,k)=>{const i=k+4;const b=document.createElement('button');b.type='button';
+  b.title=c[0];b.setAttribute('aria-label','لون التظليل: '+c[0]);
+  b.innerHTML=`<i style="background:${c[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg></i><span>${c[0]}</span>`;
+  if(i===hlColor)b.classList.add('on');
+  b.onclick=()=>{hlColor=i;try{localStorage.setItem('vb-hl-color',String(i))}catch(e){}grid.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===k));};
+  grid.appendChild(b);});})();
 /* Map a pointer event to page % coords. getBoundingClientRect already
    accounts for zoom width, scroll, pinch transform and sidebar, so the
    fraction is exact on PC + mobile. iOS Safari quirk: when the visual
@@ -1146,7 +1163,7 @@ function attachPen(f,p){
       e.preventDefault();e.stopPropagation();
       const eraseAt=ev=>{
         const pt=localPoint(wrap,ev);let changed=false;
-        const wr=wrap.getBoundingClientRect(),rad=ERASE_SIZES[eraseSizeIdx].d/2;
+        const wr=wrap.getBoundingClientRect(),rad=eraseDiam()/2;
         const rx=rad/wr.width*100,ry=rad/wr.height*100;
         const hl=HL[p]||[];
         for(let i=hl.length-1;i>=0;i--){const r=hl[i];
