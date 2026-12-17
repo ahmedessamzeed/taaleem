@@ -47,8 +47,8 @@ main{flex:1;min-width:0;overflow-x:auto}
 .tl span{position:absolute;color:transparent;white-space:nowrap;line-height:1;user-select:text;-webkit-user-select:text;cursor:text;padding:0;margin:0;transform-origin:0 0;font-family:Arial,sans-serif}
 .tl span::selection{background:rgba(14,107,110,.42)}
 .tl span.selw{background:rgba(14,107,110,.42);border-radius:2px}
-/* karaoke follow-along: faint amber, distinct from teal selection */
-.tl span.kara{background:rgba(245,176,65,.45);border-radius:2px;box-shadow:0 0 0 1px rgba(217,144,32,.35)}
+/* karaoke follow-along: soft peach, distinct from teal selection */
+.tl span.kara{background:rgba(244,177,131,.55);border-radius:2px;box-shadow:0 0 0 1px rgba(232,150,95,.4)}
 /* mouse uses custom word selection; native selection on top flickers.
    Touch devices keep native long-press selection. */
 @media(hover:hover) and (pointer:fine){.tl,.tl span{user-select:none;-webkit-user-select:none}}
@@ -1280,7 +1280,7 @@ document.addEventListener('keydown',e=>{
 
 
 
-/* karaoke follow-along: highlight the spoken word in faint amber.
+/* karaoke follow-along: highlight the spoken word in soft peach.
    Real word timings: each track transcribed locally (Whisper small,
    French, word timestamps) and aligned to the dialogue words in
    visual reading order; KARA_T[lesson] = start seconds per word.
