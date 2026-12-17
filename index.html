@@ -47,6 +47,8 @@ main{flex:1;min-width:0;overflow-x:auto}
 .tl span{position:absolute;color:transparent;white-space:nowrap;line-height:1;user-select:text;-webkit-user-select:text;cursor:text;padding:0;margin:0;transform-origin:0 0;font-family:Arial,sans-serif}
 .tl span::selection{background:rgba(14,107,110,.42)}
 .tl span.selw{background:rgba(14,107,110,.42);border-radius:2px}
+/* karaoke follow-along: faint amber, distinct from teal selection */
+.tl span.kara{background:rgba(245,176,65,.45);border-radius:2px;box-shadow:0 0 0 1px rgba(217,144,32,.35)}
 /* mouse uses custom word selection; native selection on top flickers.
    Touch devices keep native long-press selection. */
 @media(hover:hover) and (pointer:fine){.tl,.tl span{user-select:none;-webkit-user-select:none}}
@@ -820,9 +822,11 @@ function buildTextLayer(f){
     b.className='spot';b.type='button';b.dataset.lesson=_les[k][1];
     b.title='استماع: '+_les[k][0].t;b.setAttribute('aria-label',b.title);
     b.style.cssText=`left:${(w[0]+w[2]+0.2).toFixed(2)}%;top:${(w[1]-0.8).toFixed(2)}%;width:4.6%;height:3.6%`;
-    b.addEventListener('pointerdown',e=>e.stopPropagation());
+    /* swallow the press before the document-capture selection handler
+       can turn it into a word selection under the icon */
+    ['pointerdown','mousedown','touchstart'].forEach(ev=>b.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();clearSelw();const _s=getSelection();if(_s)_s.removeAllRanges();},{capture:true,passive:false}));
     b.onclick=e=>{
-      e.preventDefault();e.stopPropagation();
+      e.preventDefault();e.stopPropagation();clearSelw();const _s=getSelection();if(_s)_s.removeAllRanges();
       if(penMode||eraseMode||drawMode)return;
       const i=+b.dataset.lesson;
       if(i===cur&&audio.getAttribute('src')){audio.paused?audio.play().catch(()=>{}):audio.pause();}
@@ -1209,6 +1213,7 @@ function select(i,play,scroll=true){
   const el=$('#lesson'+cur); if(el){el.classList.add('active');el.closest('.unit').classList.add('open');}
   $('#pTitle').textContent=`${l.n}. ${l.t}`;
   if(scroll)goToPdfPage(l.p);
+  clearKara();kara=null;
   audio.src=`audio/${String(l.n).padStart(2,'0')}.mp3`;
   audio.playbackRate=parseFloat($('#speed').value);
   if(play)audio.play().catch(()=>{});
@@ -1233,15 +1238,79 @@ $('#tocBtn').onclick=()=>{
     }
   });
 };
-audio.onplay=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.add('playing');document.querySelectorAll('.spot').forEach(b=>b.classList.toggle('playing',+b.dataset.lesson===cur))};
+audio.onplay=()=>{if(!kara||kara.lesson!==cur)buildKara(cur);updateKara();$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.add('playing');document.querySelectorAll('.spot').forEach(b=>b.classList.toggle('playing',+b.dataset.lesson===cur))};
 audio.onpause=()=>{$('#playBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';const el=$('#lesson'+cur);if(el)el.classList.remove('playing');document.querySelectorAll('.spot.playing').forEach(b=>b.classList.remove('playing'))};
-audio.onended=()=>{ if(cur<63)select(cur+1,true); };
-audio.ontimeupdate=()=>{ if(audio.duration)$('#seek').value=audio.currentTime/audio.duration*1000; $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration); };
+audio.onended=()=>{clearKara();kara=null; if(cur<63)select(cur+1,true); };
+audio.ontimeupdate=()=>{ if(audio.duration)$('#seek').value=audio.currentTime/audio.duration*1000; $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration); updateKara(); };
+audio.addEventListener('seeked',updateKara);
+audio.addEventListener('loadedmetadata',()=>{if(!kara||kara.lesson!==cur)buildKara(cur);updateKara();});
 $('#seek').oninput=e=>{ if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration; };
 document.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!/SELECT|INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();$('#playBtn').click();}
 });
 
+
+
+/* karaoke follow-along: highlight the spoken word in faint amber.
+   No timestamps in the book data, so word timings are estimated:
+   audio duration distributed over the dialogue words in order,
+   weighted by word length with pauses at punctuation/speaker turns.
+   Synced from audio.currentTime (pause/seek/speed stay correct). */
+let kara=null,karaEl=null;
+function clearKara(){if(karaEl)karaEl.classList.remove('kara');karaEl=null;}
+function buildKara(i){
+  clearKara();kara=null;
+  const l=DATA.lessons[i];if(!l)return;
+  const p=l.p,words=((window.TEXTLAYER||{})[p]||[]);if(!words.length)return;
+  const ord=DATA.lessons.filter(x=>x.p===p).indexOf(l);
+  const dlgs=words.map((w,k)=>w[4]==='DIALOGUE'?k:-1).filter(k=>k>=0);
+  let h=null;
+  if(ord>=0&&ord<dlgs.length)h=words[dlgs[ord]];
+  else{ /* heading missing from text layer (e.g. lesson 17): anchor on title */
+    const tw=l.t.split(/\s+/)[0];
+    h=words.find(w=>w[4]===tw&&w[1]<20)||null;
+    if(!h)return;
+    h=[h[0],h[1]-3.2,h[2],h[3],h[4]];
+  }
+  /* dialogue column: bounded by the next DIALOGUE heading on the row,
+     else ~46% wide when a right-hand column exists on the page */
+  let right=101;
+  for(const k of dlgs){const w=words[k];if(Math.abs(w[1]-h[1])<2&&w[0]>h[0]+5)right=Math.min(right,w[0]-2);}
+  if(right===101&&words.some(w=>w[0]>55&&w[1]>h[1]))right=h[0]+40;
+  const left=h[0]-4;
+  const cand=words.map((w,k)=>[w,k]).filter(([w])=>{const cx=w[0]+w[2]/2;return cx>=left&&cx<right&&w[1]>h[1]+1;});
+  cand.sort((a,b)=>(a[0][1]-b[0][1])||(a[0][0]-b[0][0]));
+  const lines=[];
+  for(const c of cand){const ln=lines.find(L=>Math.abs(L.y-c[0][1])<0.9);if(ln)ln.items.push(c);else lines.push({y:c[0][1],items:[c]});}
+  lines.sort((a,b)=>a.y-b.y);
+  const idxs=[],cum=[];let total=0;
+  let prevY=null;
+  for(const ln of lines){
+    if(prevY!==null&&ln.y-prevY>4.5&&idxs.length>=15)break; /* next section below */
+    prevY=ln.y;
+    ln.items.sort((a,b)=>a[0][0]-b[0][0]);
+    const txt=ln.items.map(c=>c[0][4]).join(' ');
+    if(ln.items.some(c=>/^(DIALOGUE|DOCUMENT|EXPRESSIONS)/.test(c[0][4])))break;
+    for(const [w,k] of ln.items){
+      const t=w[4];
+      let wt=2+t.replace(/[^\p{L}\p{N}']/gu,'').length;
+      if(/[.!?…]$/.test(t))wt+=7;else if(/[,;:]$/.test(t))wt+=3;
+      if(t===':')wt+=6; /* speaker turn pause */
+      idxs.push(k);total+=wt;cum.push(total);
+    }
+  }
+  if(idxs.length>=8)kara={lesson:i,page:p,idxs,cum,total};
+}
+function updateKara(){
+  if(!kara||kara.lesson!==cur||!audio.duration||!isFinite(audio.duration))return;
+  const target=audio.currentTime/audio.duration*kara.total;
+  let lo=0,hi=kara.cum.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(kara.cum[mid]<=target)lo=mid+1;else hi=mid;}
+  const f=pageEls[kara.page];if(!f)return;
+  buildTextLayer(f);
+  const sp=f.querySelectorAll('.tl span')[kara.idxs[lo]];
+  if(sp&&sp!==karaEl){clearKara();sp.classList.add('kara');karaEl=sp;}
+}
 
 /* smooth mouse text selection: native selection over absolutely-positioned
    scaled word spans flickers/jumps lines. Mark exact word spans instead
@@ -1288,6 +1357,7 @@ function paintSelw(a,b){
 }
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='mouse'||e.button!==0||penMode||eraseMode||drawMode)return;
+  if(e.target.closest&&e.target.closest('.spot'))return; /* listening icon: never select */
   if(!e.target.closest||!e.target.closest('.tl'))return;
   const w=wordAt(e); if(!w)return;
   e.preventDefault(); /* no native selection flicker */
